@@ -37,6 +37,8 @@ def read_csv(path, key, label, detail=None):
             for row in reader:
                 if not row:
                     continue
+                if row[0].startswith("\ufeff"):
+                    raise ValueError("首列以 BOM 开头，请检查是否拼接了带重复表头的文件")
                 if row == header:
                     raise ValueError("数据中出现重复表头")
                 if len(row)!=len(header):

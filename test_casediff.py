@@ -90,6 +90,29 @@ class AlternateInputs(unittest.TestCase):
         self.assertFalse(path.exists())
         self.assertEqual(result.stdout,"")
 
+    def test_concatenated_utf8_bom(self):
+        for i, id_field in enumerate(("id", '"id"')):
+            path = self.root/f"out-{i}.html"
+            with self.subTest(id_field=id_field):
+                for f in (self.ref, self.old, self.new):
+                    header = id_field + (",truth" if f == self.ref else ",guess")
+                    f.write_bytes((header+"\r\n1,A\r\n").encode("utf-8-sig") +
+                                  (header+"\r\n2,B\r\n").encode("utf-8-sig"))
+                result = self.cli("--html", path)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("标准.csv 第 3 行", result.stderr)
+                self.assertIn("BOM", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse(path.exists())
+
+    def test_one_bom_and_quoted_multiline_detail(self):
+        self.ref.write_bytes('id,truth,note\n01,A,"第一行\n\ufeff第二行"\n02,B,注\n'.encode("utf-8-sig"))
+        for f in (self.old,self.new):
+            f.write_bytes("id,guess\n02,B\n01,A\n".encode("utf-8-sig"))
+        rows = evaluate(self.ref,self.old,self.new,detail="note")
+        self.assertEqual(counts(rows)["都对"],2)
+        self.assertEqual(next(r.detail for r in rows if r.key=="01"),"第一行\n\ufeff第二行")
+
     def test_bad_csv(self):
         for data in ["","id,guess\n","id,guess\n01,A \n1,B","id,guess\n 01,A\n1,B","id,guess,guess\n01,a,b","id,guess\n1,",
                      "id,guess\n,b","id,guess\n1,b,c",'id,guess\n1,"b',
