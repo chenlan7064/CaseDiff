@@ -78,6 +78,44 @@ class AlternateInputs(unittest.TestCase):
         self.assertIn("缺少",result.stderr)
         self.assertIn("多出",result.stderr)
 
+    def test_reordered_header_in_appended_batch(self):
+        report = self.root / "combined.html"
+        paths = (self.ref, self.old, self.new)
+        for broken in paths:
+            with self.subTest(file=broken.name):
+                for path in paths:
+                    field = "truth" if path == self.ref else "guess"
+                    text = f"id,{field},scope,split\nA,命中,文件,dev\n"
+                    if path == broken:
+                        text += f"id,{field},split,scope\nB,命中,dev,段落\n"
+                    else:
+                        text += "B,命中,文件,dev\n"
+                    path.write_text(text, encoding="utf8")
+                result = self.cli("--json", "--html", report)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(f"{broken.name} 第 3 行", result.stderr)
+                self.assertIn("重复表头", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse(report.exists())
+
+        # 同时拼错三张表时，编号集合仍相同，不能靠缺号检查兜底。
+        for path in paths:
+            field = "truth" if path == self.ref else "guess"
+            scope = "段落" if path == self.new else "文件"
+            path.write_text(f"id,{field},scope,split\nA,命中,文件,dev\n"
+                            f"id,{field},split,scope\nB,命中,dev,{scope}\n", encoding="utf8")
+        result = self.cli("--json", "--html", report)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("重复表头", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(report.exists())
+
+        # 不同文件可以有不同列序，单个值与列名相同也合法。
+        self.ref.write_text("id,truth\nid,猫\n", encoding="utf8")
+        self.old.write_text("guess,id\n猫,id\n", encoding="utf8")
+        self.new.write_text("id,guess\nid,猫\n", encoding="utf8")
+        self.assertEqual(self.cli("--json").returncode, 0)
+
     def test_repeated_header_after_concatenation(self):
         for f in (self.ref,self.old,self.new):
             header = "id,truth" if f==self.ref else "id,guess"

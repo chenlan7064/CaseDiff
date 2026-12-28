@@ -28,7 +28,8 @@ def read_csv(path, key, label, detail=None):
         reader = csv.reader(stream, strict=True)
         try:
             header = next(reader,[])
-            if len(set(header))!=len(header) or any(not h.strip() for h in header):
+            columns = set(header)
+            if len(columns)!=len(header) or any(not h.strip() for h in header):
                 raise ValueError("列名为空或重复")
             for field in fields:
                 if field not in header:
@@ -39,10 +40,10 @@ def read_csv(path, key, label, detail=None):
                     continue
                 if row[0].startswith("\ufeff"):
                     raise ValueError("首列以 BOM 开头，请检查是否拼接了带重复表头的文件")
-                if row == header:
-                    raise ValueError("数据中出现重复表头")
                 if len(row)!=len(header):
                     raise ValueError("数据列数与表头不同")
+                if set(row) == columns:
+                    raise ValueError("疑似重复表头，请检查拼接文件的列顺序")
                 ident,answer,*info = [row[j] for j in indices]
                 if not ident.strip() or not answer.strip():
                     raise ValueError("编号或标签为空")
