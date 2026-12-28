@@ -80,6 +80,12 @@ def _read_csv(path, key, label, detail, match):
 
 def evaluate(reference, baseline, candidate, key="id", truth="truth", guess="guess", detail=None,
              *, match=()):
+    rows, _ = _compare(reference, baseline, candidate, key, truth, guess, detail, match, ())
+    return rows
+
+
+def _compare(reference, baseline, candidate, key, truth, guess, detail, match, show):
+    """条件和得分使用同一次读入的三张表。仅返回明确要求展示的固定值。"""
     match = (match,) if isinstance(match, str) else tuple(match)
     if len(set(match)) != len(match) or any(not col.strip() or col in (key,truth,guess) for col in match):
         raise ValueError("核对列不能留空、重复或使用编号和答案列")
@@ -98,10 +104,16 @@ def evaluate(reference, baseline, candidate, key="id", truth="truth", guess="gue
             for column, value in fields.items():
                 if value != actual[ident][column]:
                     raise ValueError(f"{name} {path.name} 编号 {ident!r} 的核对列 {column!r} 与标准表不一致")
+    conditions = {}
+    for column in show:
+        first = next(iter(standard.values()))[column]
+        if any(fields[column] != first for fields in standard.values()):
+            raise ValueError(f"核对列 {column!r} 有多个值，不能作为全表条件展示。请改用 --match 逐条核对")
+        conditions[column] = first
     groups = compare(expected,before,after)
     names = {"只甲对":"退步","只乙对":"改善","都错":"都错","都对":"都对"}
     return [Case(i,expected[i],before[i],after[i],names[g],notes[i])
-            for g in names for i in groups[g]]
+            for g in names for i in groups[g]], conditions
 
 
 def counts(rows):
@@ -124,16 +136,24 @@ def main(argv=None):
     parser.add_argument("--detail",help="标准答案中的说明列，可选")
     parser.add_argument("--match", action="append", default=[], metavar="COLUMN",
                         help="三张表逐编号核对同名列，例如 --match scope --match question")
+    parser.add_argument("--show-match", action="append", default=[], metavar="COLUMN",
+                        help="核对三张表并展示全表相同的条件值及三个文件名，可重复选不同列")
     parser.add_argument("--title",default="两次结果对照",help="报告标题")
     parser.add_argument("--html",type=Path,help="另存离线 HTML 报告，不覆盖现有文件")
     parser.add_argument("--json",action="store_true",help="只向标准输出写 JSON")
     args = parser.parse_args(argv)
     try:
-        rows = evaluate(args.reference,args.baseline,args.candidate,
-                        args.id,args.truth,args.guess,args.detail,match=args.match)
+        if len(set(args.show_match)) != len(args.show_match):
+            parser.error("--show-match 的列不能重复")
+        match = args.match + [col for col in args.show_match if col not in args.match]
+        rows, conditions = _compare(args.reference,args.baseline,args.candidate,
+                                    args.id,args.truth,args.guess,args.detail,match,args.show_match)
+        sources = dict(reference=args.reference.name, baseline=args.baseline.name,
+                       candidate=args.candidate.name)
         if args.html:
             from report import render
-            page = render(rows,counts(rows),args.title,args.baseline.name,args.candidate.name,args.match)
+            page = render(rows,counts(rows),args.title,args.baseline.name,args.candidate.name,
+                          match, reference=args.reference.name, conditions=conditions)
             with args.html.open("x",encoding="utf-8") as f:
                 f.write(page)
     except FileExistsError:
@@ -142,12 +162,18 @@ def main(argv=None):
         parser.error(str(error))
     if args.json:
         payload = dict(counts=counts(rows), cases=[vars(r) for r in rows])
-        if args.match:
-            payload["matched_columns"] = args.match
+        if match:
+            payload["matched_columns"] = match
+        if conditions:
+            payload.update(sources=sources, conditions=conditions)
         print(json.dumps(payload,ensure_ascii=False))
         return
-    if args.match:
-        print("已按编号核对 " + "、".join(args.match) + " 列。")
+    if conditions:
+        print(f"标准表 {args.reference.name}　旧 {args.baseline.name} → 新 {args.candidate.name}")
+        for name, value in conditions.items():
+            print(f"{name} = {value!r}")
+    if match:
+        print("已按编号核对 " + "、".join(match) + " 列。")
     else:
         print("仅按编号配对，未核对其他条件。", file=sys.stderr)
     print(summary(rows))

@@ -21,12 +21,24 @@ summary{cursor:pointer;padding:.8rem 1rem;font-weight:650}
 .line>span{white-space:pre-wrap}
 .line strong{display:block;font-size:.78rem;color:#536963;margin-bottom:.2rem;font-weight:500}
 .result{font-weight:600}main{overflow-wrap:anywhere}footer{margin:1.5rem 0;font-size:.86rem;color:#49615c}
+.context{background:#e8efea;border-left:3px solid #297265;padding:.85rem 1rem;margin:1.15rem 0}
+.context h2{font-size:.88rem;margin:0;color:#30564e}.context dl{display:grid;grid-template-columns: minmax(5em,23%) 1fr;margin:.5rem 0 0;gap:.35rem .8rem}
+.context dt{color:#41625a}.context dd{margin:0;font-weight:600}.context dd,.context dt{white-space:pre-wrap;min-width:0}
+.context small{display:block;border-top:1px solid #c4d7ce;padding-top:.55rem;margin-top:.65rem}
+@media(max-width:480px){.context dl{display:block}.context dt{font-size:.8rem;margin-top:.45rem}}
 @media(max-width:680px){main{margin-top:1.2rem}.split{gap:1rem}.score{display:grid;gap:.12rem}.score b{font-size:1.5rem}.score span{font-size:.87rem}.line,.line.noinfo{grid-template-columns:repeat(3,1fr)}.id,.info{grid-column:1/-1}.id strong{display:inline;margin-right:1rem}}
 @media print{body{background:white}.line{break-inside:avoid}}
 """
 
 
-def render(rows,counts,title,before,after,match=()):
+def render(rows,counts,title,before,after,match=(),*,reference=None,conditions=None):
+    context = ""
+    if conditions:
+        items = "".join(f"<dt>{esc(column)}</dt><dd>{esc(value)}</dd>"
+                        for column, value in conditions.items())
+        notice = "。两份预测文件同名，需向制表者确认各自来源" if before == after else ""
+        context = (f'<section class="context"><h2>三张表共同的条件</h2><dl>{items}</dl>'
+                   f'<small>标准表 {esc(reference)}　·　旧 {esc(before)} → 新 {esc(after)}{notice}。</small></section>')
     audit = "已按编号核对 " + "、".join(match) + " 列。" if match else "仅按编号配对，未核对其他条件。"
     n = len(rows)
     def score(label,name,correct):
@@ -65,7 +77,7 @@ def render(rows,counts,title,before,after,match=()):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>{esc(title)} · CaseDiff</title><style>{CSS}</style></head>
 <body><main><header><p class="tag">CaseDiff　 /　逐例核对</p><h1>{esc(title)}</h1>
-<p>按编号对齐 {n} 条，预测值改变 {changed} 条。{result}。</p><p>{esc(audit)}</p></header>
+<p>按编号对齐 {n} 条，预测值改变 {changed} 条。{result}。</p><p>{esc(audit)}</p>{context}</header>
 <div class="split">{score("旧",before,old)}{score("新",after,new)}</div>
 <div class="stats">{stats}</div>
 {''.join(groups)}
