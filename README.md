@@ -40,6 +40,8 @@ python -BS ../../casediff.py target.csv keyword.csv dense.csv --match question -
 cd ../..
 ```
 
+回到根目录后，单独分享 `examples/retrieval/handoff.html`。前面的 `search.html` 含全部题目，折叠的记录也在文件里。
+
 `--show-match` 会先按编号检查三张表，再要求整列只有一个值。每道题不同的字段用 `--match`。若两份预测同名，先改成便于区分的文件名。自填标题不参与校验。
 
 ### 改变评分规则后
