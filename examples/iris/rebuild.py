@@ -1,5 +1,7 @@
 """从原始数据重建两组近邻预测。在仓库根目录运行，需 scikit-learn。"""
+import argparse
 import csv
+from itertools import zip_longest
 from pathlib import Path
 
 from sklearn.datasets import load_iris
@@ -8,8 +10,11 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.neighbors import KNeighborsClassifier
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="按原顺序核对随附的三张表，不写文件")
+check = parser.parse_args().check
 folder = Path("predictions")
-if folder.exists():
+if not check and folder.exists():
     raise SystemExit("predictions 已存在，请先移动或重命名这个目录。")
 
 X, y = load_iris(return_X_y=True)
@@ -42,14 +47,33 @@ three = sorted(zip(id_val, answers[3]), reverse=True)
 five = list(zip(id_val, answers[5]))
 
 
-def save(name, header, records):
-    with (folder / name).open("x", encoding="utf8", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(header.split())
-        writer.writerows(records)
+tables = {
+    "valid.csv": ["valid_row iris_id sepal_length sepal_width petal_length petal_width truth".split(), *valid],
+    "three.csv": [["iris_id", "guess"], *three],
+    "five.csv": [["iris_id", "guess"], *five],
+}
 
 
-folder.mkdir()
-save("valid.csv", "valid_row iris_id sepal_length sepal_width petal_length petal_width truth", valid)
-save("three.csv", "iris_id guess", three)
-save("five.csv", "iris_id guess", five)
+def compare(path, expected):
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            rows = csv.reader(f, strict=True)
+            for i, (saved, rebuilt) in enumerate(zip_longest(rows, expected)):
+                if saved is None or rebuilt is None:
+                    raise SystemExit(f"{path.name} 记录数不符，首次差异在第 {i} 条")
+                if saved != list(map(str, rebuilt)):
+                    where = "表头" if i == 0 else f"第 {i} 条记录"
+                    raise SystemExit(f"{path.name} {where}与重建结果不符")
+    except (OSError, UnicodeError, csv.Error) as exc:
+        raise SystemExit(f"无法读取 {path.name}，{exc}") from exc
+
+
+if check:
+    for name, records in tables.items():
+        compare(Path(__file__).with_name(name), records)
+    print("验证集、3 近邻和 5 近邻三张表与重建结果一致。")
+else:
+    folder.mkdir()
+    for name, records in tables.items():
+        with (folder / name).open("x", encoding="utf8", newline="") as f:
+            csv.writer(f, lineterminator="\n").writerows(records)

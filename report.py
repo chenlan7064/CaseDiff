@@ -26,7 +26,8 @@ summary{cursor:pointer;padding:.8rem 1rem;font-weight:650}
 """
 
 
-def render(rows,counts,title,before,after):
+def render(rows,counts,title,before,after,match=()):
+    audit = "已按编号核对 " + "、".join(match) + " 列。" if match else "仅按编号配对，未核对其他条件。"
     n = len(rows)
     def score(label,name,correct):
         return (f'<div><div class="score"><span>{label} · {esc(name)}</span>'
@@ -64,7 +65,7 @@ def render(rows,counts,title,before,after):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>{esc(title)} · CaseDiff</title><style>{CSS}</style></head>
 <body><main><header><p class="tag">CaseDiff　 /　逐例核对</p><h1>{esc(title)}</h1>
-<p>按编号对齐 {n} 条，预测值改变 {changed} 条。{result}。</p></header>
+<p>按编号对齐 {n} 条，预测值改变 {changed} 条。{result}。</p><p>{esc(audit)}</p></header>
 <div class="split">{score("旧",before,old)}{score("新",after,new)}</div>
 <div class="stats">{stats}</div>
 {''.join(groups)}

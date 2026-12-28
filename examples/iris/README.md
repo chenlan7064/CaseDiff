@@ -20,6 +20,12 @@ python -BS casediff.py predictions/valid.csv predictions/three.csv predictions/f
 
 输出保存在当前目录。再次运行前把 `predictions` 文件夹和 `report.html` 移到别处。仓库中的示例文件不会改动。
 
+只想确认仓库中的三张表能否重建时，可以在仓库根目录单独运行下面这条命令。它重新训练后按文件顺序核对表头、编号、测量值和预测，保留现有的 `predictions` 与报告。这里核对固定样例的内容和排列，平时比较两份预测仍按编号对齐。
+
+```sh
+uv run --python 3.12 --with scikit-learn==1.7.2 python examples/iris/rebuild.py --check
+```
+
 ## 对照两次预测
 
 打开 `report.html`。两次都答对了 23 朵。查看退步和改善，找到发生变化的两朵花。
@@ -31,7 +37,7 @@ python -BS casediff.py predictions/valid.csv predictions/three.csv predictions/f
 
 两份预测只在这两朵花上不同。若关心类别 1 有没有漏掉，两次各漏一朵，漏掉的对象换了。
 
-`rebuild.py` 先按原数据顺序从 1 编号，让编号跟着数据一起划分。均值和标准差只从 96 条训练记录里计算。编号不参与训练。每次预测后都将结果保存在 `answers[k]`，这样第二次运行不会覆盖第一组预测。
+`rebuild.py` 先按原数据顺序从 1 编号，让编号跟着数据一起划分。均值和标准差只从 96 条训练记录里计算。原表按类别排列，编号本身就透露了类别，因此只用它回查样本。每次预测后都将结果保存在 `answers[k]`，这样第二次运行不会覆盖第一组预测。
 
 保存时，`three.csv` 按原编号倒序，`five.csv` 保留验证集顺序。打开两张表，第一条数据分别是 149 号和 101 号。可以在三份表中分别找到 `iris_id` 为 71 的记录，对照上表的第一行。`valid_row` 只是验证集中的行号，不能用来对齐这三张表。
 
