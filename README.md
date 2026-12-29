@@ -12,7 +12,7 @@ python -BS casediff.py examples/iris/valid.csv examples/iris/three.csv examples/
 
 双击新生成的 `flowers.html`。两次都是 23/24。按原始编号看，71 号退步、86 号改善。把 `three.csv` 和 `five.csv` 换成 `five.csv` 和 `tree.csv`，应看到 53 号退步，71 号两次都错。报告文件不会被覆盖，重跑时换文件名，或省略 `--html 文件名`。
 
-[从训练到报告](examples/iris/README.md) 可以用 scikit-learn 重新训练两个近邻分类器，保存自己的预测，再按原始编号找出两次各自分错的花。
+用 `python -BS examples/iris/explain.py --html votes.html` 查看每朵花的投票。先数 71 号的前三票，再看另外两票来自哪两朵。按[从训练到报告](examples/iris/README.md)可以用 scikit-learn 重训并核对另一批验证样本。
 
 再看一个检索例子。把同一批问题的关键词排名换成向量排名，比较**去重后的前三篇是否包含指定文件**。
 
