@@ -22,6 +22,8 @@ python -BS casediff.py examples/retrieval/target.csv examples/retrieval/keyword.
 
 两边都是 6/8。M2、S1 退步，M3、T2 改善。点击报告底部的“都对”查看其他四题。这里给程序的是上游算好的命中标记。找到文件不代表找到了完整段落，也不代表模型答对了问题。
 
+想从排名开始算，可以[核对检索命中](examples/retrieval/README.md)。另一次实验保留了 44 篇笔记的分段位置和得分。用相同的排名分别检查文件和原文，找出文件排第一却没拿到 SQL 的原因。上面 41 篇的旧样例保留原结果。
+
 ## 换成自己的结果
 
 把下面三张表分别存成 UTF-8 编码的 CSV，可以带 BOM。编号不要让电子表格自动转成数值。
